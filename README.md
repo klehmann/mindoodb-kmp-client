@@ -268,7 +268,7 @@ A list value puts a document into one group per distinct element (an empty list
 into none); a missing or null value groups under `null`, and `1`, `"1"` and `true`
 are different groups. `Sum`, `Avg`, `Min` and `Max` consider numbers only (a group
 without any number reports `null`); `Count` counts documents whose field has a
-value. Needs a sidecar whose mindoodb has `db.aggregate()`.
+value. Needs a sidecar with mindoodb 0.3.6 or newer (also for `queryAcross`).
 
 Query / view DSL: the complete MindooDB view language (`createViewLanguage()`), so any
 filter, sort key or column formula a TypeScript app writes with `v.…` can be written in Kotlin.
