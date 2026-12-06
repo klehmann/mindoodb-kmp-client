@@ -57,6 +57,7 @@ object Methods {
     const val DOC_GET_AT_REVISION = "documents.getAtRevision"
 
     const val QUERY = "db.query"
+    const val AGGREGATE = "db.aggregate"
     const val LIVE_QUERY_START = "db.liveQuery.start"
     const val LIVE_QUERY_STOP = "db.liveQuery.stop"
 
