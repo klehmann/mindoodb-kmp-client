@@ -117,7 +117,25 @@ automatically.
 
 ### Session — `MindooDBSession`
 `database(id)`, `listDatabases()`, `refresh(dbId?, direction)`, `awaitIndexReady(dbId?)`,
-`close()`.
+`queryAcross(sources, query)`, `close()`.
+
+`queryAcross` runs one query over several databases of the session and returns
+their rows in one order, counted and paged together; each row carries the
+`origin` of its source (default: the database id). Per source, `filter`,
+`idPrefix` and `text` can replace the query's; includes are not supported.
+
+```kotlin
+val page = session.queryAcross(
+    listOf(QuerySource("sales"), QuerySource("archive", filter = field("year") gte 2025, origin = "archive")),
+    mindooQuery {
+        filter = field("type") eq "deal"
+        sort("amount", SortDirection.DESCENDING)
+        limit = 50
+    },
+)
+page.rows.forEach { println("${it.origin} ${it.docId} ${it.fields["amount"]}") }
+// next page: the same query with `after = page.nextCursor`
+```
 
 `refresh` syncs now (`SyncDirection.Both`/`Pull`/`Push`) and returns per-database
 counters (`pulledEntries`, `pushedEntries`, `rejectedEntries`). Without it a
@@ -197,7 +215,7 @@ cursors that keep pointing at the same character while others edit the text
 now or at an older version.
 
 ### Query, views, full-text — `db`
-- `query(mindooQuery { … })` → `QueryResult`
+- `query(mindooQuery { … })` → `QueryResult` (page with `limit` and `after = result.nextCursor`)
 - `liveQuery(query)` → `Flow<QueryResult>` (re-emits on change)
 - `aggregate(mindooAggregate { … })` → `AggregateResult`: facets and totals per
   group, like `GROUP BY` (see below)

@@ -314,6 +314,8 @@ class QueryBuilder : SortKeys() {
     var text: TextClause? = null
     var limit: Int? = null
     var offset: Int? = null
+    /** Keyset paging: the [QueryResult.nextCursor] of the previous page (keep the same sort keys). */
+    var after: String? = null
     var fields: List<String>? = null
     private val includes = mutableMapOf<String, JsonObject>()
 
@@ -332,8 +334,31 @@ class QueryBuilder : SortKeys() {
         if (sortKeys.isNotEmpty()) put("sortBy", JsonArray(sortKeys))
         limit?.let { put("limit", it) }
         offset?.let { put("offset", it) }
+        after?.let { put("after", it) }
         fields?.let { list -> put("fields", buildJsonArray { list.forEach { add(it) } }) }
         if (includes.isNotEmpty()) put("include", JsonObject(includes))
+    }
+}
+
+/**
+ * One database of [MindooDBSession.queryAcross]. [filter] (or [filterFormula]),
+ * [idPrefix] and [text] replace the query's for this source; [origin] names its
+ * rows (`QueryRow.origin`, defaults to the database id).
+ */
+data class QuerySource(
+    val db: String,
+    val filter: Expr? = null,
+    val filterFormula: String? = null,
+    val idPrefix: List<String>? = null,
+    val text: TextClause? = null,
+    val origin: String? = null,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("db", db)
+        (filter?.toJson() ?: filterFormula?.let { JsonPrimitive(it) })?.let { put("filter", it) }
+        idPrefix?.let { list -> put("idPrefix", buildJsonArray { list.forEach { add(it) } }) }
+        text?.let { put("text", it.toJson()) }
+        origin?.let { put("origin", it) }
     }
 }
 
