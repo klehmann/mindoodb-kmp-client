@@ -199,6 +199,8 @@ now or at an older version.
 ### Query, views, full-text — `db`
 - `query(mindooQuery { … })` → `QueryResult`
 - `liveQuery(query)` → `Flow<QueryResult>` (re-emits on change)
+- `aggregate(mindooAggregate { … })` → `AggregateResult`: facets and totals per
+  group, like `GROUP BY` (see below)
 - `changes(sinceCursor?, idPrefix?)` → `Flow<DocumentChange>` (replay then follow live);
   `changeMetadata(...)` the same without decrypting documents
 - `readChanges(sinceCursor?, limit, idPrefix?)` → `ChangePage(changes, cursor, done)`:
@@ -221,6 +223,34 @@ do {
 
 Full-text search is a `text` clause on a query (`textScore` per row appears on
 matches).
+
+**Facets and totals.** `aggregate` groups the matching documents by the values of
+one or more fields and returns the document count plus named totals per group —
+for filter bars with counts, dashboards or revenue per region, without building a
+view:
+
+```kotlin
+val result = db.aggregate(mindooAggregate {
+    filter = field("type") eq "deal"           // or filterFormula = "…"; text and idPrefix work too
+    groupBy("region")                          // several fields: groupBy("region", "year")
+    total("revenue", AggregateOp.Sum, "amount")
+    total("average", AggregateOp.Avg, "amount")
+    total("withAmount", AggregateOp.Count, "amount")
+    orderBy = AggregateOrder.Count             // or AggregateOrder.Key (default)
+    direction = SortDirection.DESCENDING
+    limit = 10
+})
+for (group in result.groups) {
+    println("${group.key} ${group.count} ${group.totals["revenue"]}")
+}
+println(result.total)                          // matching documents, each counted once
+```
+
+A list value puts a document into one group per distinct element (an empty list
+into none); a missing or null value groups under `null`, and `1`, `"1"` and `true`
+are different groups. `Sum`, `Avg`, `Min` and `Max` consider numbers only (a group
+without any number reports `null`); `Count` counts documents whose field has a
+value. Needs a sidecar whose mindoodb has `db.aggregate()`.
 
 Query / view DSL: the complete MindooDB view language (`createViewLanguage()`), so any
 filter, sort key or column formula a TypeScript app writes with `v.…` can be written in Kotlin.

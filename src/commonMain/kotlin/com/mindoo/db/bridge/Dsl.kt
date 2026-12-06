@@ -339,6 +339,60 @@ class QueryBuilder : SortKeys() {
 
 fun mindooQuery(block: QueryBuilder.() -> Unit): JsonObject = QueryBuilder().apply(block).build()
 
+// ----- aggregations -----
+
+/** A total per group: `Sum`, `Avg`, `Min`, `Max` over numbers, `Count` of documents with a value. */
+enum class AggregateOp(val wire: String) { Sum("sum"), Avg("avg"), Min("min"), Max("max"), Count("count") }
+
+/** Order of the groups of an aggregation. */
+enum class AggregateOrder(val wire: String) { Key("key"), Count("count") }
+
+/**
+ * Builder for a `MindooAggregateRequest`: facets and totals per group of the
+ * matching documents, like `GROUP BY` (see [Database.aggregate]).
+ */
+class AggregateBuilder {
+    var filter: Expr? = null
+    /** The filter as formula source text; used when [filter] is null. */
+    var filterFormula: String? = null
+    var text: TextClause? = null
+    /** Only documents whose id starts with one of these prefixes (boundary-aware). */
+    var idPrefix: List<String>? = null
+    /** Order of the groups: by key (default) or by document count. */
+    var orderBy: AggregateOrder? = null
+    var direction: SortDirection? = null
+    /** At most this many groups, after ordering. */
+    var limit: Int? = null
+    private val groupBy = mutableListOf<String>()
+    private val totals = linkedMapOf<String, JsonObject>()
+
+    /** Group by these summary fields; a list value puts a document into a group per distinct element. */
+    fun groupBy(vararg fields: String) {
+        groupBy.addAll(fields)
+    }
+
+    /** A named total per group, e.g. `total("revenue", AggregateOp.Sum, "amount")`. */
+    fun total(name: String, op: AggregateOp, field: String) {
+        totals[name] = buildJsonObject { put("op", op.wire); put("field", field) }
+    }
+
+    fun build(): JsonObject {
+        require(groupBy.isNotEmpty()) { "An aggregation needs at least one groupBy field" }
+        return buildJsonObject {
+            (filter?.toJson() ?: filterFormula?.let { JsonPrimitive(it) })?.let { put("filter", it) }
+            text?.let { put("text", it.toJson()) }
+            idPrefix?.let { list -> put("idPrefix", buildJsonArray { list.forEach { add(it) } }) }
+            put("groupBy", buildJsonArray { groupBy.forEach { add(it) } })
+            if (totals.isNotEmpty()) put("totals", JsonObject(totals))
+            orderBy?.let { put("orderBy", it.wire) }
+            direction?.let { put("direction", it.wire) }
+            limit?.let { put("limit", it) }
+        }
+    }
+}
+
+fun mindooAggregate(block: AggregateBuilder.() -> Unit): JsonObject = AggregateBuilder().apply(block).build()
+
 // ----- views -----
 
 enum class TotalMode(val wire: String) { None("none"), Sum("sum"), Average("average") }

@@ -418,6 +418,17 @@ class Database internal constructor(
             options?.let { put("options", it) }
         })
 
+    /**
+     * Facets and totals per group of the matching documents, like SQL `GROUP BY`,
+     * answered from the summary buffer (build the request with [mindooAggregate]).
+     */
+    suspend fun aggregate(request: JsonObject, options: JsonObject? = null): AggregateResult =
+        rpc.call(Methods.AGGREGATE, params {
+            put("db", id)
+            put("request", request)
+            options?.let { put("options", it) }
+        })
+
     /** Live query: emits an updated [QueryResult] whenever the result changes. */
     fun liveQuery(query: JsonObject, options: JsonObject? = null): Flow<QueryResult> = channelFlow {
         val subscriptionId = rpc.newSubscriptionId()

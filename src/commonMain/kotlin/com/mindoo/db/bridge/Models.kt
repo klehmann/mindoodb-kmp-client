@@ -164,6 +164,26 @@ data class QueryResult(
     val coverage: JsonElement? = null,
 )
 
+/** One group of [Database.aggregate]. */
+@Serializable
+data class AggregateGroup(
+    /** The group's values, one per `groupBy` field (JSON: strings, numbers, booleans, null). */
+    val key: List<JsonElement> = emptyList(),
+    /** Number of documents in the group. */
+    val count: Int = 0,
+    /** The requested totals by name; null when no document of the group had a number. */
+    val totals: Map<String, Double?> = emptyMap(),
+)
+
+/** Result of [Database.aggregate]. */
+@Serializable
+data class AggregateResult(
+    val groups: List<AggregateGroup> = emptyList(),
+    /** Number of matching documents, each counted once whatever its groups. */
+    val total: Int = 0,
+    val coverage: JsonElement? = null,
+)
+
 @Serializable
 data class ViewEntry(
     val position: String,
