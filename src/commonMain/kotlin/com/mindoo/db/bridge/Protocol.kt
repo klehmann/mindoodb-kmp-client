@@ -58,6 +58,7 @@ object Methods {
 
     const val QUERY = "db.query"
     const val AGGREGATE = "db.aggregate"
+    const val QUERY_ACROSS = "db.queryAcross"
     const val LIVE_QUERY_START = "db.liveQuery.start"
     const val LIVE_QUERY_STOP = "db.liveQuery.stop"
 

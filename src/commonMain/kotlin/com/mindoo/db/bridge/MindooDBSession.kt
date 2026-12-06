@@ -4,7 +4,9 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -26,6 +28,20 @@ class MindooDBSession internal constructor(
     private val dbCache = mutableMapOf<String, Database>()
 
     fun database(id: String): Database = dbCache.getOrPut(id) { Database(rpc, id) }
+
+    /**
+     * One ad-hoc query over several databases of this session: the rows of all
+     * [sources] in one order, counted and paged together ([QueryResult.nextCursor]
+     * continues across them), each row tagged with its source's
+     * [QueryRow.origin]. Rows with equal sort values are ordered by document id,
+     * then origin. The query must not have includes.
+     */
+    suspend fun queryAcross(sources: List<QuerySource>, query: JsonObject, options: JsonObject? = null): QueryResult =
+        rpc.call(Methods.QUERY_ACROSS, params {
+            put("sources", JsonArray(sources.map { it.toJson() }))
+            put("query", query)
+            options?.let { put("options", it) }
+        })
 
     suspend fun listDatabases(): List<String> =
         rpc.call<DatabaseListResult>(Methods.SESSION_LIST_DATABASES, params { }).databases

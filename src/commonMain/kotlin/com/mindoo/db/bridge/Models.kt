@@ -143,6 +143,8 @@ data class QueryRow(
     val fields: JsonObject = JsonObject(emptyMap()),
     val lastModified: Long = 0,
     val textScore: Double? = null,
+    /** The source of the row in [MindooDBSession.queryAcross] (its `origin`); null in single-database queries. */
+    val origin: String? = null,
     /** Joined rows by include name (see `QueryBuilder.include`); null without includes. */
     val includes: JsonObject? = null,
 ) {
@@ -162,6 +164,8 @@ data class QueryResult(
     val rows: List<QueryRow> = emptyList(),
     val total: Int = 0,
     val coverage: JsonElement? = null,
+    /** Keyset cursor for the next page (set `QueryBuilder.after` to it); null on the last page. */
+    val nextCursor: String? = null,
 )
 
 /** One group of [Database.aggregate]. */

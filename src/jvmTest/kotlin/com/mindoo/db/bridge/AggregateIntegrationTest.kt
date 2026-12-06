@@ -16,7 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** `db.aggregate`: facets and totals per group against the real engine, and the request the DSL builds. */
+/** `db.aggregate` and `queryAcross` against the real engine, and the requests the DSL builds. */
 class AggregateIntegrationTest {
 
     private lateinit var dataRoot: Path
@@ -56,6 +56,56 @@ class AggregateIntegrationTest {
         assertEquals(5, request["limit"]!!.jsonPrimitive.content.toInt())
         assertEquals(listOf("d"), request["idPrefix"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertFailsWith<IllegalArgumentException> { mindooAggregate { } }
+    }
+
+    @Test
+    fun queriesAcrossDatabases() {
+        if (!indexScript.exists()) {
+            println("[integration] skipped: build the sidecar (dist/)")
+            return
+        }
+        runBlocking {
+            sidecar = Sidecar.start(indexScript, dataRoot)
+            val endpoint = sidecar!!.endpoint
+            val created = MindooDBBridge.createTenant(
+                endpoint, tenantId = null, adminName = "cn=admin", adminPassword = "adminpw",
+                userId = "cn=alice", password = "pwA", databases = listOf("sales", "archive"),
+            )
+            val session = MindooDBBridge.openSession(endpoint, created.tenantId, "cn=alice", "pwA", listOf("sales", "archive"))
+            try {
+                session.database("sales").documents.createMany((1..5).map { mapOf("type" to "deal", "amount" to it * 10, "year" to 2026) })
+                session.database("archive").documents.createMany((1..4).map { mapOf("type" to "deal", "amount" to it * 10 + 5, "year" to 2020 + it) })
+                val sources = listOf(
+                    QuerySource("sales"),
+                    QuerySource("archive", filter = field("year") gte 2023, origin = "old"),
+                )
+                val all = session.queryAcross(sources, mindooQuery {
+                    filter = field("type") eq "deal"
+                    sort("amount", SortDirection.DESCENDING)
+                })
+                assertEquals(7, all.total)
+                // sales: 10…50; archive from 2023 on: 35 (2023), 45 (2024).
+                assertEquals(listOf(50, 45, 40, 35, 30, 20, 10), all.rows.map { it.fields["amount"]!!.jsonPrimitive.content.toInt() })
+                assertEquals(setOf("sales", "old"), all.rows.map { it.origin }.toSet())
+
+                // Keyset paging across both databases visits every row once.
+                val seen = mutableListOf<String>()
+                var after: String? = null
+                do {
+                    val page = session.queryAcross(sources, mindooQuery {
+                        filter = field("type") eq "deal"
+                        sort("amount", SortDirection.DESCENDING)
+                        limit = 3
+                        this.after = after
+                    })
+                    seen += page.rows.map { "${it.origin}/${it.docId}" }
+                    after = page.nextCursor
+                } while (after != null)
+                assertEquals(all.rows.map { "${it.origin}/${it.docId}" }, seen)
+            } finally {
+                session.close()
+            }
+        }
     }
 
     @Test
